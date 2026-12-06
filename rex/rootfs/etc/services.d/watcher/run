@@ -116,14 +116,12 @@ check_claude() {
 }
 
 bashio::log.info "Watcher started"
-n=0
+# Downloads run on their own, so the checks below never wait for them.
+( while true; do install_tools; sleep 900; done ) &
 while true; do
   if core "$CORE/" >/dev/null 2>&1; then
     check_tailscale
     check_claude
-    # After the checks, so the first notification does not wait for downloads.
-    [ $(( n % 20 )) -eq 0 ] && install_tools
-    n=$(( n + 1 ))
   fi
   # Quick while setup is in progress, relaxed afterwards.
   if [ -e "$ST/ts_ready" ] && [ "$(get ts_state)" = "running" ]; then sleep 60; else sleep 10; fi

@@ -1,5 +1,5 @@
 name: Rex and Claude Code
-version: "0.2.0"
+version: "0.2.1"
 slug: rex
 description: Rex terminal server and Claude Code with full control of Home Assistant (unofficial)
 url: https://github.com/nclandrei/rex-ha
