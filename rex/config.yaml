@@ -1,5 +1,5 @@
 name: Rex and Claude Code
-version: "0.1.0"
+version: "0.1.1"
 slug: rex
 description: Rex terminal server and Claude Code with full control of Home Assistant (unofficial)
 url: https://github.com/nclandrei/rex-ha
@@ -59,10 +59,8 @@ backup_exclude:
 options:
   claude_token: ""
   tailscale_hostname: homeassistant
-  notify_service: ""
   full_host_access: true
 schema:
   claude_token: password?
   tailscale_hostname: str
-  notify_service: str?
   full_host_access: bool?

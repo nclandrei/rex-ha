@@ -17,9 +17,8 @@ Assistant. Install it only if that is what you want.
    - Mac: the Mac must be on your tailnet (the Tailscale app), then choose *Add Remote Host...* and enter the address.
 
 ## Options
-- **Claude token**: from `claude setup-token`; lasts a year. You are reminded 30 days before it ends.
+- **Claude token**: from `claude setup-token`; lasts a year. You are reminded 30 days before it ends, in Home Assistant and on every phone that has the Home Assistant app.
 - **Tailscale hostname**: the device name on your tailnet.
-- **Notify service**: where reminders go (for example `notify.mobile_app_iphone`). Empty sends to every phone with the Home Assistant app.
 - **Full host access**: lets the app turn its own Protection mode off, for the Docker socket and hardware.
 
 ## Commands in a Rex terminal

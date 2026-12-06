@@ -11,7 +11,7 @@ echo "$link"
 echo
 echo "Waiting for the device to ask..."
 while :; do
-  st=$(rex server status --json | jq -c '.pairing // {}')
+  st=$(rex api call server.status | jq -c '.pairing // {}')
   req=$(jq -c '.request // empty' <<<"$st")
   if [ -n "$req" ]; then
     id=$(jq -r .device_id <<<"$req")
@@ -27,4 +27,4 @@ while :; do
   sleep 1
 done
 rex api call server.pairing.close '{}' >/dev/null 2>&1
-echo "Paired devices:"; rex server status --json | jq -r '.pairing.devices // [] | .[] | "  \(.name // "unnamed")  paired \(.paired_at // "?")  \(if .connected then "(connected)" else "" end)"'
+echo "Paired devices:"; rex api call server.status | jq -r '.pairing.devices // [] | .[] | "  \(.name // "unnamed")  paired \(.paired_at // "?")  \(if .connected then "(connected)" else "" end)"'

@@ -1,0 +1,10 @@
+configuration:
+  claude_token:
+    name: Claude token
+    description: Run "claude setup-token" on your computer and paste the token here. It lasts one year.
+  tailscale_hostname:
+    name: Tailscale device name
+    description: The name this Home Assistant gets on your Tailscale network.
+  full_host_access:
+    name: Full host access
+    description: Lets the app turn its own Protection mode off, so Claude can reach Docker and hardware on the host.
