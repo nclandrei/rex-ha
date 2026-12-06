@@ -1,7 +1,7 @@
-name: Rex and Claude Code
-version: "0.2.1"
+name: Rex Agent
+version: "0.3.0"
 slug: rex
-description: Rex terminal server and Claude Code with full control of Home Assistant (unofficial)
+description: A coding agent (Claude Code) with full control of Home Assistant, reached from Rex (unofficial)
 url: https://github.com/nclandrei/rex-ha
 arch:
   - aarch64

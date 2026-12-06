@@ -2,99 +2,192 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rex</title>
+<title>Rex Agent</title>
 <style>
-  :root { color-scheme: light dark; --line: #8884; --ok: #2e9e5b; --accent: #03a9f4; }
+  :root { color-scheme: light dark; --line: #8884; --ok: #2e9e5b; --bad: #d33; --busy: #e08a00; --accent: #03a9f4; }
   body { font: 16px/1.5 -apple-system, system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 16px; }
   h1 { font-size: 22px; margin: 8px 0 4px; }
-  h2 { font-size: 17px; margin: 0 0 8px; }
+  h2 { font-size: 17px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; }
   section { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 16px 0; }
-  .done h2::after { content: "  Done"; color: var(--ok); font-weight: normal; }
+  .badge { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; color: #fff; background: var(--ok); }
+  .badge:empty { display: none; }
+  .badge.todo { background: var(--accent); }
+  .badge.busy { background: var(--busy); }
+  .badge.bad { background: var(--bad); }
+
+  /* One line per thing, with a mark that says how it stands. */
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { position: relative; padding: 4px 0 4px 30px; overflow-wrap: anywhere; }
+  li::before { content: ""; position: absolute; left: 0; top: 6px; width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid var(--line); font: bold 12px/16px system-ui; text-align: center; color: #fff; }
+  li.ok::before { content: "\2713"; background: var(--ok); border-color: var(--ok); }
+  li.bad::before { content: "!"; background: var(--bad); border-color: var(--bad); }
+  li.todo::before { border-color: var(--accent); }
+  li.busy::before { border-color: var(--busy); border-top-color: transparent; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   input { font: inherit; width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; }
-  button, a.button { font: inherit; display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; text-decoration: none; cursor: pointer; }
-  button.plain { background: none; color: var(--accent); padding: 10px 0; }
+  button, a.button { font: inherit; display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; margin-top: 8px; text-decoration: none; cursor: pointer; }
+  button.plain { background: none; color: var(--accent); padding: 10px 16px 10px 0; }
+  button:disabled { opacity: .5; }
   code { background: #8882; padding: 2px 5px; border-radius: 4px; }
   #qr svg { width: 180px; height: 180px; background: #fff; border-radius: 8px; }
-  .error { color: #d33; }
+  .error { color: var(--bad); }
+  .small { font-size: 13px; opacity: .7; }
   a { color: var(--accent); }
-  [hidden] { display: none; }
+  [hidden] { display: none !important; }
 </style>
 
-<h1>Rex and Claude Code</h1>
-<p id="summary">Two steps, then you can open this Home Assistant from Rex.</p>
+<h1>Rex Agent</h1>
+<p id="summary">Loading...</p>
+<p id="offline" class="error" hidden>The app is not answering. It may be restarting. This page keeps trying.</p>
 
 <section id="claude">
-  <h2>1. Claude</h2>
-  <p id="installing" hidden>Installing Claude Code. This takes a minute or two the first time.</p>
+  <h2>Claude Code <span class="badge"></span></h2>
+  <ul>
+    <li id="c-install"></li>
+    <li id="c-tools"></li>
+    <li id="c-token"></li>
+    <li id="c-test"></li>
+  </ul>
   <div id="token-form">
     <p>On your computer, run <code>claude setup-token</code> and paste the token here. It lasts one year.</p>
     <input id="token" type="password" placeholder="sk-ant-oat..." autocomplete="off">
     <button id="save">Save</button>
     <p id="token-error" class="error" hidden>That is not a Claude token. It starts with sk-ant-oat.</p>
   </div>
-  <div id="token-set" hidden>
-    <p>Claude is signed in. You get a reminder a month before the token expires.</p>
-    <button id="replace" class="plain">Replace the token</button>
-  </div>
+  <button id="replace" class="plain">Replace the token</button>
+  <button id="retest" class="plain">Test again</button>
 </section>
 
 <section id="net">
-  <h2>2. Connect your devices</h2>
-  <p id="starting">Starting...</p>
-  <div id="login" hidden>
-    <p>Rex joins your Tailscale network, so your iPhone and Mac can reach this Home Assistant from anywhere.</p>
-    <a id="login-link" class="button" target="_blank" rel="noopener">Sign in to Tailscale</a>
-  </div>
-  <div id="approval" hidden>
-    <p>Your Tailscale network asks an admin to approve new devices.</p>
-    <a class="button" target="_blank" rel="noopener" href="https://login.tailscale.com/admin/machines">Approve it in Tailscale</a>
-  </div>
-  <div id="running" hidden>
-    <p>This Home Assistant is on your Tailscale network. In Rex, choose Add Remote Host and enter this address:</p>
+  <h2>Tailscale <span class="badge"></span></h2>
+  <ul>
+    <li id="t-login"></li>
+    <li id="t-address"></li>
+  </ul>
+  <a id="login-link" class="button" target="_blank" rel="noopener">Sign in to Tailscale</a>
+  <a id="approve-link" class="button" target="_blank" rel="noopener" href="https://login.tailscale.com/admin/machines">Approve it in Tailscale</a>
+  <p id="expiry" class="small">To stay connected for good, open the
+    <a target="_blank" rel="noopener" href="https://login.tailscale.com/admin/machines">Tailscale machines page</a>
+    and choose Disable key expiry for <b id="hostname"></b>. Otherwise Tailscale asks you to sign in again after 180 days.</p>
+</section>
+
+<section id="devices">
+  <h2>Your devices</h2>
+  <ul><li id="d-now"></li></ul>
+  <div id="connect">
+    <p>In Rex, choose Add Remote Host and enter this address:</p>
     <input id="address" readonly>
     <button id="copy">Copy</button>
     <p>From another screen, you can scan it with Pair via QR Code in Rex:</p>
     <div id="qr"></div>
-    <p>On an iPhone, sign in under Settings &gt; Tailscale in Rex first. A Mac needs the Tailscale app.</p>
-    <p>To stay connected for good, open the
-      <a target="_blank" rel="noopener" href="https://login.tailscale.com/admin/machines">Tailscale machines page</a>
-      and choose Disable key expiry for <b id="hostname"></b>. Otherwise Tailscale asks you to sign in again after 180 days.</p>
+    <p class="small">On an iPhone, sign in under Settings &gt; Tailscale in Rex first. A Mac needs the Tailscale app.</p>
   </div>
 </section>
 
+<p id="about" class="small"></p>
+
 <script>
   const $ = id => document.getElementById(id);
+  const day = seconds => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
   let replacing = false;
 
-  async function refresh() {
-    const s = await (await fetch("status")).json();
-    const tokenDone = s.claude_token && !replacing;
-    $("installing").hidden = s.claude_installed;
-    $("token-form").hidden = tokenDone;
-    $("token-set").hidden = !tokenDone;
-    $("claude").className = tokenDone && s.claude_installed ? "done" : "";
+  // Sets a line's mark (ok, busy, todo, bad, or none) and its text. No text hides the line.
+  function line(id, mark, text) {
+    $(id).className = mark;
+    $(id).textContent = text;
+    $(id).hidden = !text;
+  }
 
-    $("starting").hidden = s.tailscale !== "starting";
-    $("login").hidden = s.tailscale !== "needs_login";
-    $("approval").hidden = s.tailscale !== "needs_machine_approval";
-    $("running").hidden = s.tailscale !== "running" || !s.address;
-    $("net").className = $("running").hidden ? "" : "done";
+  // The section's badge is the most urgent mark among its lines.
+  function badge(section) {
+    const marks = [...$(section).querySelectorAll("li:not([hidden])")].map(li => li.className);
+    const mark = ["bad", "todo", "busy", ""].find(m => marks.includes(m)) ?? "ok";
+    const b = $(section).querySelector(".badge");
+    b.className = "badge " + mark;
+    b.textContent = { bad: "Problem", todo: "Your turn", busy: "Working", "": "Waiting", ok: "Done" }[mark];
+    return mark === "ok";
+  }
+
+  function show(s) {
+    line("c-install", s.claude_version ? "ok" : "busy", s.claude_version
+      ? "Claude Code " + s.claude_version + " is installed."
+      : "Installing Claude Code. This takes a minute or two the first time.");
+    line("c-tools", s.tools_installed ? "ok" : "busy", s.tools_installed
+      ? "The Home Assistant tools for Claude are installed."
+      : "Installing the Home Assistant tools for Claude.");
+    line("c-token", s.claude_token ? "ok" : "todo", !s.claude_token ? "Add your Claude token."
+      : !s.claude_token_at ? "The token is saved."
+      : "The token is saved since " + day(s.claude_token_at) + ". You get a reminder from " + day(s.claude_token_at + 335 * 86400) + ".");
+    if (!s.claude_token) line("c-test", "", "");
+    else if (s.claude_test === "ok") line("c-test", "ok", "Claude answered a test request with this token.");
+    else if (s.claude_test === "testing") line("c-test", "busy", "Testing the token with Claude.");
+    else if (s.claude_test) line("c-test", "bad", "Claude did not accept the token: " + s.claude_test);
+    else line("c-test", "", "The token is tested once Claude Code is installed.");
+    const failed = $("c-test").className === "bad";
+    $("token-form").hidden = s.claude_token && !replacing;
+    $("replace").hidden = !s.claude_token || replacing;
+    $("retest").hidden = !failed || replacing;
+    const claudeDone = badge("claude");
+
+    const t = s.tailscale;
+    if (t === "running") line("t-login", "ok", "Signed in as " + s.account + (s.tailnet ? ", on the network " + s.tailnet : "") + ".");
+    else if (t === "needs_login") line("t-login", s.auth_url ? "todo" : "busy", s.auth_url
+      ? "Sign in, so your iPhone and Mac can reach this Home Assistant from anywhere."
+      : "Asking Tailscale for a sign-in link.");
+    else if (t === "needs_machine_approval") line("t-login", "todo", "Your Tailscale network asks an admin to approve " + s.hostname + ".");
+    else if (t === "disabled") line("t-login", "bad", "Tailscale is off. " + (s.tailscale_error || "") + " Restart the app to try again.");
+    else line("t-login", "busy", "Starting Tailscale.");
+    if (t !== "running") line("t-address", "", "The address appears after sign-in.");
+    else if (s.address) line("t-address", "ok", "Reachable at " + s.address);
+    else line("t-address", "busy", "Getting a secure address from Tailscale. This can take a minute.");
+    $("login-link").hidden = t !== "needs_login" || !s.auth_url;
     $("login-link").href = s.auth_url;
+    $("approve-link").hidden = t !== "needs_machine_approval";
+    $("expiry").hidden = t !== "running";
     $("hostname").textContent = s.hostname;
+    const netDone = badge("net");
+
+    line("d-now", s.devices.length ? "ok" : "", s.devices.length
+      ? "Connected now: " + s.devices.join(", ") + "."
+      : s.address ? "No device is connected right now." : "Devices can connect once Tailscale is ready.");
+    $("connect").hidden = !s.address;
     if ($("address").value !== s.address) { $("address").value = s.address; $("qr").innerHTML = s.qr; }
 
-    $("summary").textContent = $("claude").className && $("net").className
+    $("summary").textContent = claudeDone && netDone
       ? "Setup is complete. Open Rex on your device and connect."
-      : "Two steps, then you can open this Home Assistant from Rex.";
+      : "Each line below shows what is done and what is left.";
+    $("about").textContent = "Rex Agent " + s.app_version + ", Rex " + s.rex_version + ". Open sessions: " + s.sessions
+      + ". Protection mode is " + (s.protected ? "on, so Claude cannot change everything." : "off, so Claude can change everything.");
+  }
+
+  async function refresh() {
+    try {
+      show(await (await fetch("status")).json());
+      $("offline").hidden = true;
+    } catch {
+      $("offline").hidden = false;
+    }
   }
 
   $("save").onclick = async () => {
+    $("save").disabled = true;
+    $("save").textContent = "Saving...";
     const response = await fetch("token", { method: "POST", body: $("token").value });
+    $("save").disabled = false;
+    $("save").textContent = "Save";
     $("token-error").hidden = response.ok;
     if (response.ok) { $("token").value = ""; replacing = false; refresh(); }
   };
   $("replace").onclick = () => { replacing = true; refresh(); };
-  $("copy").onclick = () => { $("address").select(); document.execCommand("copy"); };
+  $("retest").onclick = async () => { await fetch("retest", { method: "POST", body: "" }); refresh(); };
+  $("copy").onclick = () => {
+    $("address").select();
+    document.execCommand("copy");
+    $("copy").textContent = "Copied";
+    setTimeout(() => $("copy").textContent = "Copy", 2000);
+  };
 
   refresh();
   setInterval(refresh, 3000);

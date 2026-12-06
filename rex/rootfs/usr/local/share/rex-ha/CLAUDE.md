@@ -1,6 +1,6 @@
 # Home Assistant host
 
-You are running inside the "Rex" app on a Home Assistant OS machine, as the
+You are running inside the "Rex Agent" app on a Home Assistant OS machine, as the
 account `ha`. The account is not root but can read and write every file, and
 `sudo` works without a password. The owner wants you to be able to run and
 change anything here.

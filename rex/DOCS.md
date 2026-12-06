@@ -1,7 +1,8 @@
-# Rex and Claude Code
+# Rex Agent
 
-Runs a Rex server and Claude Code on this Home Assistant, so you can open a
-terminal on it from Rex on your iPhone or Mac and let Claude work on it.
+Runs a Rex server and a coding agent (Claude Code) on this Home Assistant, so
+you can open a terminal on it from Rex on your iPhone or Mac and let the agent
+work on it.
 
 **This app has full control of the machine.** It turns its own Protection mode
 off, can reach Docker on the host, and Claude Code runs without asking for
@@ -9,10 +10,11 @@ permission. Anyone who can reach the Rex server can do anything to this Home
 Assistant. Install it only if that is what you want.
 
 ## Setup
-Start the app and open **Rex** in the sidebar. The page shows what is left to do:
+Start the app and open **Rex** in the sidebar. The page shows each part of the setup and whether it is done:
 
-1. **Claude:** run `claude setup-token` on your computer, paste the token and save.
-2. **Connect your devices:** tap "Sign in to Tailscale". The page then shows the address to add in Rex, and a QR code of it.
+1. **Claude Code:** run `claude setup-token` on your computer, paste the token and save. The page tests the token with one small request to Claude.
+2. **Tailscale:** tap "Sign in to Tailscale". The page then shows the address to add in Rex, and a QR code of it.
+3. **Your devices:** add the address in Rex. The page shows which devices are connected.
 
 On an iPhone or iPad, sign in under Settings > Tailscale in Rex first (no Tailscale app needed). A Mac needs the Tailscale app.
 

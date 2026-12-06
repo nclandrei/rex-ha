@@ -10,7 +10,7 @@ let Claude run and change anything there. Target hardware: Home Assistant Green
   - `rootfs/etc/cont-init.d/10-rex-ha.sh`: runs at each start: pins the machine ID, writes Claude settings, turns Protection mode off.
   - `rootfs/etc/services.d/rex/run`: the Rex server (`rex server run --tailscale`), as the `ha` account.
   - `rootfs/etc/services.d/watcher/run`: guided setup and reminders through HA notifications; installs Claude Code and ha-mcp into `/data/home`.
-  - `rootfs/usr/local/share/rex-ha/ui.py` and `setup.html`: the setup page (HA ingress, sidebar entry "Rex"), run by `services.d/ui/run`. It shows the two setup steps live, saves the Claude token into the app options, and shows the Tailscale sign-in link, address and QR code.
+  - `rootfs/usr/local/share/rex-ha/ui.py` and `setup.html`: the setup page (HA ingress, sidebar entry "Rex"), run by `services.d/ui/run`. It shows each part of the setup with a mark (done, working, your turn, problem), saves the Claude token into the app options and tests it with one `claude -p` request, and shows the Tailscale sign-in link, address, QR code and the devices connected now.
   - `rootfs/usr/local/bin/as-ha`: runs a command as `ha` (uid 1000) with all capabilities ambient.
   - `rootfs/usr/local/bin/ha-pair`: pairs a device through Rex's own relays (no Tailscale).
   - `rootfs/usr/local/bin/ha-claude-token`: saves a new Claude token into the app options.
@@ -26,6 +26,8 @@ let Claude run and change anything there. Target hardware: Home Assistant Green
 - **Environment:** Rex panes are login shells that inherit the server's environment, and the container already carries `SUPERVISOR_TOKEN`, so nothing copies it around. Only the Claude token is kept in a file (`/run/rex-ha/claude-token`), so a new token reaches the next terminal without a restart. The MCP server gets the HA token through `${SUPERVISOR_TOKEN}` expansion in `~/.claude.json`.
 - **Capabilities:** the `privileged` list in `config.yaml` is needed. `full_access` does not make the container privileged (checked: the capability set equals the default plus that list).
 - **Setup page (2026-12-06):** the owner found setup through the Configuration tab plus notifications cumbersome, and a first notification arrived late. Setup now lives on one ingress page; notifications remain for later events. The page server binds to 172.30.32.1 on a dynamic port (`ingress_port: 0`, needed with host networking) and answers only the Supervisor (172.30.32.2).
+- **Name (2026-12-06):** the owner renamed the app from "Rex and Claude Code" to "Rex Agent", with support for Codex or other agents as a possible later step. Only the display name changed. The slug stays `rex` and the repository stays `rex-ha`, because a new slug would be a different app to Home Assistant. The sidebar entry stays "Rex": Home Assistant keeps the old title of an existing entry after an update, and only turning "Show in sidebar" off and on refreshes it (tested in the VM).
+- **Setup page states (2026-12-06):** Rex reports the Tailscale states `disabled`, `starting`, `needs_login`, `needs_machine_approval` and `running`, and `https.state` is `pending` until the address exists. The first page handled only three of them and showed an empty step on the Green.
 - **Permissions:** `bypassPermissions` by default; Protection mode is switched off by the app itself (`full_host_access` option).
 
 ## Dev loop (tart VM `rex-ha`, HAOS 18.4 generic ARM64, 4 cores, 4 GB)
@@ -44,7 +46,7 @@ Public repository: https://github.com/nclandrei/rex-ha (added in HA under Settin
 App builds and installs through the Supervisor; Rex server starts; HA CLI, Core API, Docker socket, sudo and config edits work from a Rex terminal; sessions and a running Claude Code survive app restart, rebuild and host reboot; setup and token-expiry notifications appear; ha-mcp connects (77 tools). With the owner's real token: a `claude -p` request using MCP and shell, and an interactive conversation in a Rex pane that created a helper, edited `configuration.yaml`, resumed after an app restart and undid both. Tailscale: after the owner signed in, the node stayed `running` with the same name across an app restart. The owner's iPhone (Rex 1.0.1, built-in Tailscale) connected to the VM's server over the tailnet, and the owner confirmed Claude works from it.
 
 ## Not yet verified
-Reaching the server from the Mac, relay pairing with a real Rex client, push to a real phone, behaviour on the Green itself. Claude Code can show one-time notices (seen: "Autocompact now defaults to 400k tokens", keyed to the account) that need one keypress.
+Reaching the server from the Mac, relay pairing with a real Rex client, push to a real phone. The owner set the app up on the Green on 2026-12-06 and reported that it works. Claude Code can show one-time notices (seen: "Autocompact now defaults to 400k tokens", keyed to the account) that need one keypress.
 
 ## Client side (from the Rex docs)
 - Rex on iPhone has its own built-in Tailscale (Settings > Tailscale), so no Tailscale app is needed there. `rex server tailscale pair` on the HA server prints a QR code of the address for "Pair via QR Code".

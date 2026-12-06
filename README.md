@@ -1,9 +1,10 @@
-# Rex and Claude Code for Home Assistant
+# Rex Agent for Home Assistant
 
-An unofficial Home Assistant app (add-on) that runs a [Rex](https://www.superlogical.com/rex)
-terminal server and [Claude Code](https://claude.com/claude-code) on Home
-Assistant OS. Open Rex on your iPhone or Mac, connect to your Home Assistant,
-and tell Claude what to change.
+An unofficial Home Assistant app (add-on) that runs a coding agent on Home
+Assistant OS and lets you reach it from [Rex](https://www.superlogical.com/rex).
+Open Rex on your iPhone or Mac, connect to your Home Assistant, and tell the
+agent what to change. The agent is [Claude Code](https://claude.com/claude-code)
+for now. Others may follow.
 
 This project is not affiliated with Superlogical, Anthropic or Home Assistant.
 
@@ -35,18 +36,22 @@ afford to break.
    https://github.com/nclandrei/rex-ha
    ```
 
-2. Install "Rex and Claude Code" and start it. The first start builds the
+2. Install "Rex Agent" and start it. The first start builds the
    image on your machine, which takes a few minutes.
 
 ## Setup
 
-Open **Rex** in the Home Assistant sidebar. The page shows two steps and
-updates by itself as you complete them.
+Open **Rex** in the Home Assistant sidebar. The page lists every part
+of the setup with its state (done, working, your turn, or a problem) and
+updates by itself.
 
-1. **Claude.** Run `claude setup-token` on your computer, paste the token on
-   the page and save.
-2. **Connect your devices.** Tap "Sign in to Tailscale" and sign in. The page
-   then shows the address to add in Rex, as text and as a QR code.
+1. **Claude Code.** Run `claude setup-token` on your computer, paste the token
+   on the page and save. The page sends one small test request and tells you
+   whether Claude accepted the token.
+2. **Tailscale.** Tap "Sign in to Tailscale" and sign in. The page then shows
+   the address to add in Rex, as text and as a QR code.
+3. **Your devices.** Add the address in Rex. The page shows which devices are
+   connected.
 
 On an iPhone or iPad, sign in under Settings > Tailscale in Rex before adding
 the address. A Mac needs the Tailscale app to reach it.
@@ -76,7 +81,7 @@ Claude conversation resumes where it stopped.
 ## Status
 
 Tested on Home Assistant OS 18.4 (ARM64) in a virtual machine with 4 GB of
-memory. Not yet tested on real hardware or on x86-64.
+memory, and in use on a Home Assistant Green. Not yet tested on x86-64.
 
 The options are described in [rex/DOCS.md](rex/DOCS.md). Design notes are in
 [CLAUDE.md](CLAUDE.md).

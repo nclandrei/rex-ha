@@ -1,9 +1,12 @@
 # The setup page, shown inside Home Assistant (sidebar entry "Rex").
-import json, os, subprocess, sys, urllib.request
+import json, os, subprocess, sys, threading, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HEADERS = {"Authorization": "Bearer " + os.environ["SUPERVISOR_TOKEN"], "Content-Type": "application/json"}
 PAGE = open("/usr/local/share/rex-ha/setup.html", "rb").read()
+BIN = "/data/home/.local/bin/"
+# Token to the result of its test request: "testing", "ok", or what went wrong.
+tests = {}
 
 
 def supervisor(path, data=None):
@@ -13,22 +16,59 @@ def supervisor(path, data=None):
         return json.load(response)["data"]
 
 
-def run(*command):
-    return subprocess.run(command, capture_output=True, text=True).stdout
+def rex(*command):
+    out = subprocess.run(("rex",) + command + ("--json",), capture_output=True, text=True).stdout
+    return json.loads(out or "{}")
+
+
+def test_token(token):
+    # One small request shows whether Claude accepts the token.
+    try:
+        done = subprocess.run(
+            ["claude", "-p", "--model", "haiku", "--strict-mcp-config", "Reply with the word OK"],
+            env={**os.environ, "CLAUDE_CODE_OAUTH_TOKEN": token},
+            capture_output=True, text=True, timeout=90)
+        tests[token] = "ok" if done.returncode == 0 else (done.stdout + done.stderr).strip()[-300:]
+    except subprocess.TimeoutExpired:
+        tests[token] = "No answer within 90 seconds."
+
+
+def read(path):
+    return open(path).read() if os.path.exists(path) else ""
 
 
 def status():
-    tailscale = json.loads(run("rex", "server", "status", "--json") or "{}").get("tailscale") or {}
+    info = supervisor("/addons/self/info")
+    token = info["options"].get("claude_token") or ""
+    installed = os.path.exists(BIN + "claude")
+    if token and installed and token not in tests:
+        tests[token] = "testing"
+        threading.Thread(target=test_token, args=(token,), daemon=True).start()
+    server = rex("server", "status")
+    tailscale = server.get("tailscale") or {}
     address = (tailscale.get("https") or {}).get("url", "")
-    options = supervisor("/addons/self/info")["options"]
+    devices = [c["principal"] for c in rex("client", "ls").get("clients", [])
+               if c["principal"]["kind"] in ("tailscale", "paired_device")]
     return {
-        "claude_installed": os.path.exists("/data/home/.local/bin/claude"),
-        "claude_token": bool(options.get("claude_token")),
+        "claude_version": os.path.basename(os.path.realpath(BIN + "claude")) if installed else "",
+        "tools_installed": os.path.exists(BIN + "ha-mcp"),
+        "claude_token": bool(token),
+        "claude_token_at": int(read("/data/rex-ha/claude_token_at") or 0),
+        "claude_test": tests.get(token, ""),
         "tailscale": tailscale.get("state", "starting"),
+        "tailscale_error": tailscale.get("error", ""),
+        "account": (tailscale.get("account") or {}).get("login_name", ""),
+        "tailnet": tailscale.get("tailnet_name", ""),
         "auth_url": tailscale.get("auth_url", ""),
-        "hostname": options["tailscale_hostname"],
+        "hostname": info["options"]["tailscale_hostname"],
         "address": address,
-        "qr": run("qrencode", "-t", "SVG", "--svg-path", "-m", "1", "-o", "-", address) if address else "",
+        "qr": subprocess.run(["qrencode", "-t", "SVG", "--svg-path", "-m", "1", "-o", "-", address],
+                             capture_output=True, text=True).stdout if address else "",
+        "devices": [d.get("node") or d.get("display") or "A device" for d in devices],
+        "app_version": info["version"],
+        "rex_version": server.get("rex_version", ""),
+        "sessions": server.get("session_count", 0),
+        "protected": info["protected"],
     }
 
 
@@ -59,13 +99,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, PAGE, "text/html; charset=utf-8")
 
     def do_POST(self):
-        token = self.rfile.read(int(self.headers["Content-Length"])).decode().strip()
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode().strip()
         if self.client_address[0] != "172.30.32.2":
             self.reply(403, b"{}")
-        elif not token.startswith("sk-ant-oat"):
+        elif self.path.endswith("/retest"):
+            tests.clear()
+            self.reply(200, b"{}")
+        elif not body.startswith("sk-ant-oat"):
             self.reply(400, b"{}")
         else:
-            save_token(token)
+            save_token(body)
             self.reply(200, b"{}")
 
     def log_message(self, *args):
