@@ -1,0 +1,11 @@
+#!/bin/bash
+# Save a new Claude token (from "claude setup-token") into the app's settings.
+# New terminals and new Claude sessions use it at once; no restart needed.
+. /run/rex-ha/env
+printf 'Paste the token from "claude setup-token" and press Return: '
+read -rs tok; echo
+case "$tok" in sk-ant-oat*) ;; *) echo "That doesn't look like a Claude token (it starts with sk-ant-oat)."; exit 1 ;; esac
+opts=$(curl -fsS -H "Authorization: Bearer $SUPERVISOR_TOKEN" http://supervisor/addons/self/info | jq --arg t "$tok" '.data.options | .claude_token = $t')
+curl -fsS -X POST -H "Authorization: Bearer $SUPERVISOR_TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"options\": $opts}" http://supervisor/addons/self/options >/dev/null \
+  && echo "Saved. Open a new terminal (or run: exec bash -l) and start claude."

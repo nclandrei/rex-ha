@@ -1,0 +1,2 @@
+#!/command/with-contenv bashio
+exec /usr/local/bin/rex-ha-watcher

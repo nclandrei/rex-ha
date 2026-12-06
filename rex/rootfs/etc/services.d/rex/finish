@@ -1,0 +1,2 @@
+#!/command/with-contenv bashio
+bashio::log.info "Rex server stopped (code $1)"

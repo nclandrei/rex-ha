@@ -1,0 +1,7 @@
+#!/bin/bash
+# Home Assistant MCP server for Claude Code, talking to Core through the Supervisor.
+[ -r /run/rex-ha/env ] && . /run/rex-ha/env
+export HOMEASSISTANT_URL="http://supervisor/core" HOMEASSISTANT_TOKEN="${SUPERVISOR_TOKEN}"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-$HOME/.cache/uv}"
+[ -x "$HOME/.local/bin/ha-mcp" ] && exec "$HOME/.local/bin/ha-mcp" "$@"
+exec uvx ha-mcp@latest "$@"

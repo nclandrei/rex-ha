@@ -1,0 +1,45 @@
+# rex-ha
+
+A Home Assistant app (formerly "add-on") that runs a Rex server and Claude Code
+on Home Assistant OS, so the owner can reach HA from Rex on iPhone and Mac and
+let Claude run and change anything there. Target hardware: Home Assistant Green
+(ARM64, 4 GB RAM, HAOS).
+
+## Layout
+- `rex/`: the app: `config.yaml` (manifest), `Dockerfile`, `rootfs/` (copied to `/`).
+  - `rootfs/etc/cont-init.d/10-rex-ha.sh`: runs at each start: pins the machine ID, writes Claude settings, turns Protection mode off.
+  - `rootfs/etc/services.d/rex/run`: the Rex server (`rex server run --tailscale`), as the `ha` account.
+  - `rootfs/usr/local/bin/rex-ha-watcher`: guided setup and reminders through HA notifications; installs Claude Code and ha-mcp into `/data/home`.
+  - `rootfs/usr/local/bin/as-ha`: runs a command as `ha` (uid 1000) with all capabilities ambient.
+  - `rootfs/usr/local/bin/ha-pair`: pairs a device through Rex's own relays (no Tailscale).
+  - `rootfs/usr/local/bin/ha-claude-token`: saves a new Claude token into the app options.
+- `repository.yaml`: makes this an app repository that Home Assistant can add by URL.
+- `.vm/` (git-ignored): dev VM helpers: `ssh.sh` (root shell on the HAOS host, port 22222), `deploy.sh` (copy `rex/` to the VM), `ha-ws.mjs` (HA WebSocket calls), credentials.
+
+## Decisions (2026-12-06)
+- **Account:** everything runs as `ha` (uid 1000) with every container capability ambient, plus passwordless sudo. As root, Rex does not resume programs and Claude Code refuses bypass mode. Tested: resume works as `ha`, not as root.
+- **Persistence:** home is `/data/home`. `/data` is a folder on the HA disk that survives restarts, updates and reboots. Claude Code and ha-mcp install there on first start.
+- **Connection:** Rex built-in Tailscale, signed in from a link in an HA notification. Rex device pairing (`ha-pair`) works on the server without any account but is undocumented and not yet tested with a real client.
+- **Claude auth:** one-year token from `claude setup-token`, stored in the app option `claude_token`. The watcher reads the option live (no restart) and reminds from 30 days before the token is a year old. Claude reports no expiry date for such tokens, so the age is counted from when it was saved.
+- **Tailscale identity:** Rex keeps the tsnet state in `$REX_RUNTIME_DIR/tsnet`, and `/run` is emptied at every start. `10-rex-ha.sh` symlinks that folder to `/data/rex-ha/tsnet`. Without it every restart signs the node out and leaves a stale device in the tailnet (found 2026-12-06 after the owner signed in and restarted).
+- **Permissions:** `bypassPermissions` by default; Protection mode is switched off by the app itself (`full_host_access` option).
+
+## Dev loop (tart VM `rex-ha`, HAOS 18.4 generic ARM64, 4 cores, 4 GB)
+```sh
+tart run rex-ha --no-graphics --disk .vm/config.img   # boot (CONFIG disk carries the dev SSH key)
+.vm/deploy.sh && .vm/ssh.sh 'ha apps rebuild local_rex --force'
+.vm/ssh.sh 'ha apps logs local_rex'
+.vm/ssh.sh 'docker exec app_local_rex /usr/local/bin/as-ha rex server status'
+```
+In this HA version the web UI is on port 80, apps live in `/mnt/data/supervisor/apps/local`, and the container is named `app_local_rex`.
+
+## Verified in the VM
+App builds and installs through the Supervisor; Rex server starts; HA CLI, Core API, Docker socket, sudo and config edits work from a Rex terminal; sessions and a running Claude Code survive app restart, rebuild and host reboot; setup and token-expiry notifications appear; ha-mcp connects (77 tools). With the owner's real token: a `claude -p` request using MCP and shell, and an interactive conversation in a Rex pane that created a helper, edited `configuration.yaml`, resumed after an app restart and undid both. Tailscale: after the owner signed in, the node stayed `running` with the same name across an app restart. The owner's iPhone (Rex 1.0.1, built-in Tailscale) connected to the VM's server over the tailnet, and the owner confirmed Claude works from it.
+
+## Not yet verified
+Reaching the server from the Mac, relay pairing with a real Rex client, push to a real phone, behaviour on the Green itself. Claude Code can show one-time notices (seen: "Autocompact now defaults to 400k tokens", keyed to the account) that need one keypress.
+
+## Client side (from the Rex docs)
+- Rex on iPhone has its own built-in Tailscale (Settings > Tailscale), so no Tailscale app is needed there. `rex server tailscale pair` on the HA server prints a QR code of the address for "Pair via QR Code".
+- A Mac needs the Tailscale app to reach `*.ts.net` hosts, or Rex's experimental "Connect through this server's Tailscale" (Developer Mode). Having only the Mac's Rex server on the tailnet is not enough.
+- `rex hosts` says hosts are kept in the user's "home" and shared by devices that follow it.

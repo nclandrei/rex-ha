@@ -1,0 +1,11 @@
+#!/command/with-contenv bashio
+# The Rex server. It joins the tailnet as its own device (no Tailscale app needed).
+args=(server run --log-level warn --tailscale --tailscale-hostname "$(bashio::config 'tailscale_hostname')")
+if bashio::config.has_value 'tailscale_auth_key'; then
+  umask 077; bashio::config 'tailscale_auth_key' > /run/rex-ha/ts-key; chown ha:ha /run/rex-ha/ts-key; umask 022
+  args+=(--tailscale-auth-key-file /run/rex-ha/ts-key)
+fi
+. /run/rex-ha/env
+[ -s /run/rex-ha/claude-token ] && export CLAUDE_CODE_OAUTH_TOKEN="$(cat /run/rex-ha/claude-token)"
+bashio::log.info "Starting Rex server"
+exec /usr/local/bin/as-ha rex "${args[@]}"

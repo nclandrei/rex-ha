@@ -1,0 +1,32 @@
+#!/bin/bash
+# Pair a phone or computer running Rex with this server through Rex's own
+# relays. No Tailscale account is involved. One device per run.
+[ "$(id -u)" = 0 ] && exec /usr/local/bin/as-ha "$0" "$@"
+export REX_RUNTIME_DIR=/run/rex-ha/rex
+name="${1:-Home Assistant}"
+read -rp "Press Return to show a pairing code (it stays valid for 5 minutes) " _
+out=$(rex --timeout 40s api call server.pairing.open "$(jq -n --arg n "$name" '{name:$n}')") || { echo "$out"; exit 1; }
+link=$(jq -r .link <<<"$out")
+qrencode -t ANSIUTF8 -m 1 "$link"
+echo "On the iPhone: scan the code with the camera. On a Mac: open this link:"
+echo "$link"
+echo
+echo "Waiting for the device to ask..."
+while :; do
+  st=$(rex server status --json | jq -c '.pairing // {}')
+  req=$(jq -c '.request // empty' <<<"$st")
+  if [ -n "$req" ]; then
+    id=$(jq -r .device_id <<<"$req")
+    echo "\"$(jq -r '.name // "A device"' <<<"$req")\" wants to pair. This server's code is:  $(jq -r .code <<<"$req")"
+    read -rp "Does the device show the same code? [y/N] " a
+    case "$a" in
+      y|Y|yes) rex api call server.pairing.confirm "{\"device_id\":\"$id\"}" >/dev/null && echo "Paired." ;;
+      *) rex api call server.pairing.reject "{\"device_id\":\"$id\"}" >/dev/null; echo "Turned away." ;;
+    esac
+    break
+  fi
+  [ -z "$(jq -r '.open_until // empty' <<<"$st")" ] && { echo "The pairing window closed."; break; }
+  sleep 1
+done
+rex api call server.pairing.close '{}' >/dev/null 2>&1
+echo "Paired devices:"; rex server status --json | jq -r '.pairing.devices // [] | .[] | "  \(.name // "unnamed")  paired \(.paired_at // "?")  \(if .connected then "(connected)" else "" end)"'
