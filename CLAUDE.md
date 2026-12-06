@@ -33,6 +33,9 @@ tart run rex-ha --no-graphics --disk .vm/config.img   # boot (CONFIG disk carrie
 ```
 In this HA version the web UI is on port 80, apps live in `/mnt/data/supervisor/apps/local`, and the container is named `app_local_rex`.
 
+## Publishing
+Public repository: https://github.com/nclandrei/rex-ha (added in HA under Settings > Apps > App store > Repositories). Installing from it was tested in the VM: Home Assistant lists the app and builds the image. Home Assistant offers an update when `version` in `rex/config.yaml` goes up. The first commit was uploaded through the GitHub API because git on the dev Mac was blocked by an unaccepted Xcode licence, so the local folder may not be a git clone. No licence file yet.
+
 ## Verified in the VM
 App builds and installs through the Supervisor; Rex server starts; HA CLI, Core API, Docker socket, sudo and config edits work from a Rex terminal; sessions and a running Claude Code survive app restart, rebuild and host reboot; setup and token-expiry notifications appear; ha-mcp connects (77 tools). With the owner's real token: a `claude -p` request using MCP and shell, and an interactive conversation in a Rex pane that created a helper, edited `configuration.yaml`, resumed after an app restart and undid both. Tailscale: after the owner signed in, the node stayed `running` with the same name across an app restart. The owner's iPhone (Rex 1.0.1, built-in Tailscale) connected to the VM's server over the tailnet, and the owner confirmed Claude works from it.
 
