@@ -40,16 +40,20 @@ afford to break.
 
 ## Setup
 
-The app guides you with notifications in Home Assistant. There are three steps.
+Open **Rex** in the Home Assistant sidebar. The page shows two steps and
+updates by itself as you complete them.
 
-1. **Tailscale.** Tap the sign-in link in the notification and sign in. Then
-   open the Tailscale machines page and disable key expiry for the new device.
-   The next notification links to that page.
-2. **Claude.** Run `claude setup-token` on your computer. Paste the token into
-   the app's Configuration tab and save. No restart is needed.
-3. **Your devices.** On an iPhone or iPad, open Rex, sign in under
-   Settings > Tailscale, and add the address shown in the "Rex is ready"
-   notification. A Mac needs the Tailscale app to reach that address.
+1. **Claude.** Run `claude setup-token` on your computer, paste the token on
+   the page and save.
+2. **Connect your devices.** Tap "Sign in to Tailscale" and sign in. The page
+   then shows the address to add in Rex, as text and as a QR code.
+
+On an iPhone or iPad, sign in under Settings > Tailscale in Rex before adding
+the address. A Mac needs the Tailscale app to reach it.
+
+The page also links to the Tailscale machines page, where you can disable key
+expiry for the new device. Without that, Tailscale asks you to sign in again
+after 180 days.
 
 The Claude token lasts one year. The app reminds you in Home Assistant, and on
 your phone if you use the Home Assistant app, starting 30 days before it ends.

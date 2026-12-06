@@ -9,15 +9,17 @@ permission. Anyone who can reach the Rex server can do anything to this Home
 Assistant. Install it only if that is what you want.
 
 ## Setup
-1. Start the app. It sends two notifications.
-2. **Connect to Tailscale:** tap the link in the notification and sign in. Then, in the Tailscale machines page, disable key expiry for this device (the next notification links to it).
-3. **Claude token:** run `claude setup-token` on your computer and paste the token into *Claude token* in the Configuration tab. No restart is needed.
-4. **Connect your devices.** The "Rex is ready" notification shows the address.
-   - iPhone or iPad: in Rex, sign in under Settings > Tailscale (no Tailscale app needed), then add the address, or scan the code that `rex server tailscale pair` prints in a terminal on this host.
-   - Mac: the Mac must be on your tailnet (the Tailscale app), then choose *Add Remote Host...* and enter the address.
+Start the app and open **Rex** in the sidebar. The page shows what is left to do:
+
+1. **Claude:** run `claude setup-token` on your computer, paste the token and save.
+2. **Connect your devices:** tap "Sign in to Tailscale". The page then shows the address to add in Rex, and a QR code of it.
+
+On an iPhone or iPad, sign in under Settings > Tailscale in Rex first (no Tailscale app needed). A Mac needs the Tailscale app.
+
+The app also sends a notification when something needs you later, such as a Claude token that is about to expire.
 
 ## Options
-- **Claude token**: from `claude setup-token`; lasts a year. You are reminded 30 days before it ends, in Home Assistant and on every phone that has the Home Assistant app.
+- **Claude token**: from `claude setup-token`; lasts a year. The Rex page saves it here. You are reminded 30 days before it ends, in Home Assistant and on every phone that has the Home Assistant app.
 - **Tailscale hostname**: the device name on your tailnet.
 - **Full host access**: lets the app turn its own Protection mode off, for the Docker socket and hardware.
 

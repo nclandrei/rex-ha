@@ -1,5 +1,5 @@
 name: Rex and Claude Code
-version: "0.1.1"
+version: "0.2.0"
 slug: rex
 description: Rex terminal server and Claude Code with full control of Home Assistant (unofficial)
 url: https://github.com/nclandrei/rex-ha
@@ -9,6 +9,12 @@ arch:
 init: false
 startup: services
 timeout: 60
+
+# The setup page, shown in the sidebar
+ingress: true
+ingress_port: 0
+panel_title: Rex
+panel_icon: mdi:console
 
 # Full control of Home Assistant
 hassio_api: true

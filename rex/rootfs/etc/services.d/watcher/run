@@ -87,13 +87,13 @@ check_claude() {
   # Read the saved option, so a new token works without restarting the app.
   info=$(core http://supervisor/addons/self/info) || return
   tok=$(jq -r '.data.options.claude_token // ""' <<<"$info")
-  cfg="/config/app/$(jq -r '.data.slug' <<<"$info")/config"
+  cfg="/$(jq -r '.data.slug' <<<"$info")"
   if [ -z "$tok" ]; then
     : > /run/rex-ha/claude-token
     [ -s /data/home/.claude/.credentials.json ] && { dismiss claude_token; return; }
     notify claude_token "Rex: add your Claude token" \
-      "Claude Code on this Home Assistant is not signed in yet.\n\n1. On your Mac, run \`claude setup-token\` and copy the token it prints.\n2. Paste it into **Claude token** in the [Rex app configuration]($cfg) and save. No restart needed.\n\nOr, in a Rex terminal on this host, run \`claude setup-token\` and then \`ha-claude-token\`." \
-      "Claude Code needs a token. Tap to open the Rex app configuration." "$cfg"
+      "Claude Code on this Home Assistant is not signed in yet.\n\n1. On your computer, run \`claude setup-token\` and copy the token it prints.\n2. Paste it on the [Rex page]($cfg) in the sidebar and save." \
+      "Claude Code needs a token. Tap to open the Rex page." "$cfg"
     return
   fi
   h=$(printf '%s' "$tok" | sha256sum | cut -c1-16)
@@ -108,8 +108,8 @@ check_claude() {
     step=30; for s in 14 7 3 1 0; do [ "$left" -le "$s" ] && step=$s; done
     when="within $step days"; [ "$step" -eq 0 ] && when="now"
     notify claude_token "Rex: Claude token expires $when" \
-      "The Claude token on this Home Assistant is about a year old and stops working $when.\n\n1. On your Mac, run \`claude setup-token\` and copy the new token.\n2. Paste it into **Claude token** in the [Rex app configuration]($cfg) and save. No restart needed." \
-      "Claude token expires $when. Run 'claude setup-token' and paste the new one. Tap to open the configuration." "$cfg"
+      "The Claude token on this Home Assistant is about a year old and stops working $when.\n\n1. On your computer, run \`claude setup-token\` and copy the new token.\n2. On the [Rex page]($cfg) in the sidebar, choose Replace the token, paste it and save." \
+      "Claude token expires $when. Run 'claude setup-token' and paste the new one. Tap to open the Rex page." "$cfg"
   else
     dismiss claude_token
   fi
@@ -119,9 +119,10 @@ bashio::log.info "Watcher started"
 n=0
 while true; do
   if core "$CORE/" >/dev/null 2>&1; then
-    [ $(( n % 20 )) -eq 0 ] && install_tools
     check_tailscale
     check_claude
+    # After the checks, so the first notification does not wait for downloads.
+    [ $(( n % 20 )) -eq 0 ] && install_tools
     n=$(( n + 1 ))
   fi
   # Quick while setup is in progress, relaxed afterwards.

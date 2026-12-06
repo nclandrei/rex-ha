@@ -10,6 +10,7 @@ let Claude run and change anything there. Target hardware: Home Assistant Green
   - `rootfs/etc/cont-init.d/10-rex-ha.sh`: runs at each start: pins the machine ID, writes Claude settings, turns Protection mode off.
   - `rootfs/etc/services.d/rex/run`: the Rex server (`rex server run --tailscale`), as the `ha` account.
   - `rootfs/etc/services.d/watcher/run`: guided setup and reminders through HA notifications; installs Claude Code and ha-mcp into `/data/home`.
+  - `rootfs/usr/local/share/rex-ha/ui.py` and `setup.html`: the setup page (HA ingress, sidebar entry "Rex"), run by `services.d/ui/run`. It shows the two setup steps live, saves the Claude token into the app options, and shows the Tailscale sign-in link, address and QR code.
   - `rootfs/usr/local/bin/as-ha`: runs a command as `ha` (uid 1000) with all capabilities ambient.
   - `rootfs/usr/local/bin/ha-pair`: pairs a device through Rex's own relays (no Tailscale).
   - `rootfs/usr/local/bin/ha-claude-token`: saves a new Claude token into the app options.
@@ -24,6 +25,7 @@ let Claude run and change anything there. Target hardware: Home Assistant Green
 - **Tailscale identity:** Rex keeps the tsnet state in `$REX_RUNTIME_DIR/tsnet`, and `/run` is emptied at every start. `10-rex-ha.sh` symlinks that folder to `/data/rex-ha/tsnet`. Without it every restart signs the node out and leaves a stale device in the tailnet (found 2026-12-06 after the owner signed in and restarted).
 - **Environment:** Rex panes are login shells that inherit the server's environment, and the container already carries `SUPERVISOR_TOKEN`, so nothing copies it around. Only the Claude token is kept in a file (`/run/rex-ha/claude-token`), so a new token reaches the next terminal without a restart. The MCP server gets the HA token through `${SUPERVISOR_TOKEN}` expansion in `~/.claude.json`.
 - **Capabilities:** the `privileged` list in `config.yaml` is needed. `full_access` does not make the container privileged (checked: the capability set equals the default plus that list).
+- **Setup page (2026-12-06):** the owner found setup through the Configuration tab plus notifications cumbersome, and a first notification arrived late. Setup now lives on one ingress page; notifications remain for later events. The page server binds to 172.30.32.1 on a dynamic port (`ingress_port: 0`, needed with host networking) and answers only the Supervisor (172.30.32.2).
 - **Permissions:** `bypassPermissions` by default; Protection mode is switched off by the app itself (`full_host_access` option).
 
 ## Dev loop (tart VM `rex-ha`, HAOS 18.4 generic ARM64, 4 cores, 4 GB)

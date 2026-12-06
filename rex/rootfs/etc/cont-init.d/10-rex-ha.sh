@@ -39,6 +39,11 @@ jq '.hasCompletedOnboarding = true
 
 chown -R ha:ha "$H" /run/rex-ha /data/rex-ha/tsnet
 
+# Put the setup page in the sidebar, once. The owner can hide it again.
+if [ ! -e /data/rex-ha/panel ]; then
+  bashio::api.supervisor POST /addons/self/options '{"ingress_panel": true}' && touch /data/rex-ha/panel
+fi
+
 # Full host access (Docker socket, hardware) needs Protection mode off.
 # The admin role lets the app switch it off for itself; it applies on the next start.
 if bashio::config.true 'full_host_access' \

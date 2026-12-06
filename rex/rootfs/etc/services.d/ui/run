@@ -1,0 +1,3 @@
+#!/command/with-contenv bashio
+# The setup page in Home Assistant's sidebar.
+exec /usr/local/bin/as-ha python3 /usr/local/share/rex-ha/ui.py "$(bashio::app.ingress_port)"
