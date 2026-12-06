@@ -4,9 +4,8 @@
 # programs and Claude Code allows bypass-permissions mode, yet it can read and
 # write any file, like root.
 caps=$(capsh --decode="$(grep CapBnd /proc/self/status | cut -f2)" | cut -d= -f2 | sed 's/cap_/+/g')
-export HOME=/data/home USER=ha LOGNAME=ha SHELL=/bin/bash
-export PATH="/data/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-export REX_RUNTIME_DIR=/run/rex-ha/rex UV_CACHE_DIR=/data/home/.cache/uv
-cd "${AS_HA_CWD:-/data/home}" || exit 1
+export HOME=/data/home USER=ha LOGNAME=ha SHELL=/bin/bash REX_RUNTIME_DIR=/run/rex-ha/rex
+export PATH="/data/home/.local/bin:$PATH"
+cd /data/home
 exec setpriv --reuid 1000 --regid 1000 --init-groups \
   --inh-caps "-all,$caps" --ambient-caps "-all,$caps" -- "$@"

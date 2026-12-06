@@ -19,7 +19,6 @@ Assistant. Install it only if that is what you want.
 ## Options
 - **Claude token**: from `claude setup-token`; lasts a year. You are reminded 30 days before it ends.
 - **Tailscale hostname**: the device name on your tailnet.
-- **Tailscale auth key**: optional; signs in without the link.
 - **Notify service**: where reminders go (for example `notify.mobile_app_iphone`). Empty sends to every phone with the Home Assistant app.
 - **Full host access**: lets the app turn its own Protection mode off, for the Docker socket and hardware.
 

@@ -9,7 +9,7 @@ let Claude run and change anything there. Target hardware: Home Assistant Green
 - `rex/`: the app: `config.yaml` (manifest), `Dockerfile`, `rootfs/` (copied to `/`).
   - `rootfs/etc/cont-init.d/10-rex-ha.sh`: runs at each start: pins the machine ID, writes Claude settings, turns Protection mode off.
   - `rootfs/etc/services.d/rex/run`: the Rex server (`rex server run --tailscale`), as the `ha` account.
-  - `rootfs/usr/local/bin/rex-ha-watcher`: guided setup and reminders through HA notifications; installs Claude Code and ha-mcp into `/data/home`.
+  - `rootfs/etc/services.d/watcher/run`: guided setup and reminders through HA notifications; installs Claude Code and ha-mcp into `/data/home`.
   - `rootfs/usr/local/bin/as-ha`: runs a command as `ha` (uid 1000) with all capabilities ambient.
   - `rootfs/usr/local/bin/ha-pair`: pairs a device through Rex's own relays (no Tailscale).
   - `rootfs/usr/local/bin/ha-claude-token`: saves a new Claude token into the app options.
@@ -22,6 +22,8 @@ let Claude run and change anything there. Target hardware: Home Assistant Green
 - **Connection:** Rex built-in Tailscale, signed in from a link in an HA notification. Rex device pairing (`ha-pair`) works on the server without any account but is undocumented and not yet tested with a real client.
 - **Claude auth:** one-year token from `claude setup-token`, stored in the app option `claude_token`. The watcher reads the option live (no restart) and reminds from 30 days before the token is a year old. Claude reports no expiry date for such tokens, so the age is counted from when it was saved.
 - **Tailscale identity:** Rex keeps the tsnet state in `$REX_RUNTIME_DIR/tsnet`, and `/run` is emptied at every start. `10-rex-ha.sh` symlinks that folder to `/data/rex-ha/tsnet`. Without it every restart signs the node out and leaves a stale device in the tailnet (found 2026-12-06 after the owner signed in and restarted).
+- **Environment:** Rex panes are login shells that inherit the server's environment, and the container already carries `SUPERVISOR_TOKEN`, so nothing copies it around. Only the Claude token is kept in a file (`/run/rex-ha/claude-token`), so a new token reaches the next terminal without a restart. The MCP server gets the HA token through `${SUPERVISOR_TOKEN}` expansion in `~/.claude.json`.
+- **Capabilities:** the `privileged` list in `config.yaml` is needed. `full_access` does not make the container privileged (checked: the capability set equals the default plus that list).
 - **Permissions:** `bypassPermissions` by default; Protection mode is switched off by the app itself (`full_host_access` option).
 
 ## Dev loop (tart VM `rex-ha`, HAOS 18.4 generic ARM64, 4 cores, 4 GB)

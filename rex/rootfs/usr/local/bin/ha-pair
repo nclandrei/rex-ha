@@ -1,8 +1,6 @@
 #!/bin/bash
 # Pair a phone or computer running Rex with this server through Rex's own
 # relays. No Tailscale account is involved. One device per run.
-[ "$(id -u)" = 0 ] && exec /usr/local/bin/as-ha "$0" "$@"
-export REX_RUNTIME_DIR=/run/rex-ha/rex
 name="${1:-Home Assistant}"
 read -rp "Press Return to show a pairing code (it stays valid for 5 minutes) " _
 out=$(rex --timeout 40s api call server.pairing.open "$(jq -n --arg n "$name" '{name:$n}')") || { echo "$out"; exit 1; }

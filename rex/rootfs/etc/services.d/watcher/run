@@ -1,2 +1,134 @@
 #!/command/with-contenv bashio
-exec /usr/local/bin/rex-ha-watcher
+# Guides the one-time setup and keeps watch afterwards. It talks to the owner
+# through Home Assistant notifications: one in the HA sidebar, and a push to
+# the Home Assistant app on their phone.
+set +e +u
+ST=/data/rex-ha
+CORE=http://supervisor/core/api
+TOKEN_DAYS=365
+core() { curl -fsS -m 20 -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" -H 'Content-Type: application/json' "$@"; }
+now()  { date +%s; }
+get()  { cat "$ST/$1" 2>/dev/null; }
+put()  { printf '%s' "$2" > "$ST/$1"; }
+
+push_targets() {
+  local svc; svc=$(bashio::config 'notify_service')
+  if [ -n "$svc" ] && [ "$svc" != "null" ]; then echo "${svc#notify.}"; return; fi
+  core "$CORE/services" 2>/dev/null | jq -r '.[] | select(.domain=="notify") | .services | keys[] | select(startswith("mobile_app_"))'
+}
+
+# notify ID TITLE MARKDOWN PLAIN [URL]
+# Shows (or updates) a notification in HA. Pushes to the phone once per distinct text.
+notify() {
+  local id="$1" title="$2" md plain="$4" url="${5:-}" h t
+  md=$(printf '%b' "$3")
+  core -X POST "$CORE/services/persistent_notification/create" \
+    -d "$(jq -n --arg i "rex_$id" --arg t "$title" --arg m "$md" '{notification_id:$i,title:$t,message:$m}')" >/dev/null || return 1
+  h=$(printf '%s|%s|%s' "$title" "$plain" "$url" | sha256sum | cut -c1-16)
+  [ "$(get "pushed_$id")" = "$h" ] && return 0
+  for t in $(push_targets); do
+    core -X POST "$CORE/services/notify/$t" \
+      -d "$(jq -n --arg t "$title" --arg m "$plain" --arg u "$url" --arg g "rex_$id" \
+            '{title:$t,message:$m,data:({tag:$g,group:"rex"} + (if $u=="" then {} else {url:$u,clickAction:$u} end))}')" >/dev/null \
+      && bashio::log.info "Pushed '$title' to $t"
+  done
+  put "pushed_$id" "$h"
+  bashio::log.info "Notification: $title"
+}
+dismiss() {
+  [ -e "$ST/pushed_$1" ] || return 0
+  core -X POST "$CORE/services/persistent_notification/dismiss" -d "{\"notification_id\":\"rex_$1\"}" >/dev/null && rm -f "$ST/pushed_$1"
+}
+
+install_tools() {
+  if [ ! -x /data/home/.local/bin/claude ]; then
+    bashio::log.info "Installing Claude Code into /data/home (first start only)"
+    /usr/local/bin/as-ha bash -c 'curl -fsSL https://claude.ai/install.sh | bash' 2>&1 | tail -3 || bashio::log.warning "Claude Code install failed; will retry"
+  fi
+  if [ -x /data/home/.local/bin/claude ] && [ ! -e "$ST/rex-skill" ]; then
+    /usr/local/bin/as-ha rex skill setup 2>&1 | tail -3 && touch "$ST/rex-skill"
+  fi
+  # Home Assistant MCP server: install once, then keep it current.
+  if [ -x /data/home/.local/bin/ha-mcp ]; then
+    /usr/local/bin/as-ha uv tool upgrade -q ha-mcp >/dev/null 2>&1
+  else
+    bashio::log.info "Installing the Home Assistant MCP server (first start only)"
+    /usr/local/bin/as-ha uv tool install -q ha-mcp 2>&1 | tail -2
+  fi
+}
+
+check_tailscale() {
+  local j state url https host
+  j=$(/usr/local/bin/as-ha rex server status --json 2>/dev/null | jq -c '.tailscale // {}') || return
+  state=$(jq -r '.state // "starting"' <<<"$j"); url=$(jq -r '.auth_url // ""' <<<"$j")
+  https=$(jq -r '.https.url // ""' <<<"$j"); host=$(bashio::config 'tailscale_hostname')
+  [ "$state" = "$(get ts_state)" ] || { bashio::log.info "Tailscale: $state ${https}"; put ts_state "$state"; }
+  case "$state" in
+    needs_login)
+      [ -n "$url" ] || return
+      # Signed out after having been connected: start the guided steps over.
+      dismiss ready; rm -f "$ST/ts_ready"
+      notify ts_login "Rex: connect to Tailscale" \
+        "Rex needs to join your tailnet so your iPhone and Mac can reach it from anywhere.\n\n**[Tap here to sign in to Tailscale]($url)**\n\nThat is all: this message goes away on its own when it worked." \
+        "Tap to sign in to Tailscale and finish setting up Rex." "$url" ;;
+    needs_machine_approval)
+      notify ts_login "Rex: approve the device in Tailscale" \
+        "Your tailnet asks an admin to approve new devices.\n\n**[Open the Tailscale machines page](https://login.tailscale.com/admin/machines)** and approve **$host**." \
+        "Approve the new device '$host' in the Tailscale admin console." "https://login.tailscale.com/admin/machines" ;;
+    running)
+      dismiss ts_login
+      [ -n "$https" ] || return
+      if [ "$(get ts_ready)" != "$https" ]; then
+        notify ready "Rex is ready" \
+          "Rex on this Home Assistant is on your tailnet at:\n\n**$https**\n\n**1. Add it in Rex** (once on the iPhone, once on the Mac): *Add Remote Host...* and enter the address above.\n\n**2. Keep it connected for good:** [open the Tailscale machines page](https://login.tailscale.com/admin/machines), find **$host**, open its menu and choose **Disable key expiry**. Without this, Tailscale signs the device out after 180 days.\n\nDismiss this message when both are done." \
+          "Rex is ready at $https. Tap to disable key expiry for '$host' in Tailscale (last setup step)." "https://login.tailscale.com/admin/machines" \
+        && put ts_ready "$https"
+      fi ;;
+  esac
+}
+
+check_claude() {
+  local info tok cfg h left step s when
+  # Read the saved option, so a new token works without restarting the app.
+  info=$(core http://supervisor/addons/self/info) || return
+  tok=$(jq -r '.data.options.claude_token // ""' <<<"$info")
+  cfg="/config/app/$(jq -r '.data.slug' <<<"$info")/config"
+  if [ -z "$tok" ]; then
+    : > /run/rex-ha/claude-token
+    [ -s /data/home/.claude/.credentials.json ] && { dismiss claude_token; return; }
+    notify claude_token "Rex: add your Claude token" \
+      "Claude Code on this Home Assistant is not signed in yet.\n\n1. On your Mac, run \`claude setup-token\` and copy the token it prints.\n2. Paste it into **Claude token** in the [Rex app configuration]($cfg) and save. No restart needed.\n\nOr, in a Rex terminal on this host, run \`claude setup-token\` and then \`ha-claude-token\`." \
+      "Claude Code needs a token. Tap to open the Rex app configuration." "$cfg"
+    return
+  fi
+  h=$(printf '%s' "$tok" | sha256sum | cut -c1-16)
+  if [ "$h" != "$(get claude_token_hash)" ]; then
+    put claude_token_hash "$h"; put claude_token_at "$(now)"
+    bashio::log.info "New Claude token saved; valid for about a year."
+  fi
+  [ "$(cat /run/rex-ha/claude-token)" = "$tok" ] || printf '%s' "$tok" > /run/rex-ha/claude-token
+  left=$(( TOKEN_DAYS - ($(now) - $(get claude_token_at)) / 86400 ))
+  if [ "$left" -le 30 ]; then
+    # The wording changes at each step down, and each change sends one push.
+    step=30; for s in 14 7 3 1 0; do [ "$left" -le "$s" ] && step=$s; done
+    when="within $step days"; [ "$step" -eq 0 ] && when="now"
+    notify claude_token "Rex: Claude token expires $when" \
+      "The Claude token on this Home Assistant is about a year old and stops working $when.\n\n1. On your Mac, run \`claude setup-token\` and copy the new token.\n2. Paste it into **Claude token** in the [Rex app configuration]($cfg) and save. No restart needed." \
+      "Claude token expires $when. Run 'claude setup-token' and paste the new one. Tap to open the configuration." "$cfg"
+  else
+    dismiss claude_token
+  fi
+}
+
+bashio::log.info "Watcher started"
+n=0
+while true; do
+  if core "$CORE/" >/dev/null 2>&1; then
+    [ $(( n % 20 )) -eq 0 ] && install_tools
+    check_tailscale
+    check_claude
+    n=$(( n + 1 ))
+  fi
+  # Quick while setup is in progress, relaxed afterwards.
+  if [ -e "$ST/ts_ready" ] && [ "$(get ts_state)" = "running" ]; then sleep 60; else sleep 10; fi
+done

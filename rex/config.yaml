@@ -8,7 +8,6 @@ arch:
   - amd64
 init: false
 startup: services
-boot: auto
 timeout: 60
 
 # Full control of Home Assistant
@@ -65,6 +64,5 @@ options:
 schema:
   claude_token: password?
   tailscale_hostname: str
-  tailscale_auth_key: password?
   notify_service: str?
   full_host_access: bool?

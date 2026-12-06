@@ -1,6 +1,7 @@
 FROM ghcr.io/home-assistant/base-debian:trixie
 
 ARG HA_CLI_VERSION=6.1.1
+ARG BUILD_ARCH
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 RUN apt-get update \
@@ -12,11 +13,10 @@ RUN apt-get update \
 
 # Rex (server and CLI in one binary) and its terminal type
 RUN curl -fsSL https://pkgs.superlogical.com/rex/install.sh | sh -s -- --tarball \
- && (rex terminfo setup --system || true)
+ && rex terminfo setup --system
 
 # Home Assistant CLI
-RUN case "$(dpkg --print-architecture)" in arm64) a=aarch64 ;; amd64) a=amd64 ;; esac \
- && curl -fsSLo /usr/bin/ha "https://github.com/home-assistant/cli/releases/download/${HA_CLI_VERSION}/ha_${a}" \
+RUN curl -fsSLo /usr/bin/ha "https://github.com/home-assistant/cli/releases/download/${HA_CLI_VERSION}/ha_${BUILD_ARCH}" \
  && chmod +x /usr/bin/ha
 
 # uv, to run the Home Assistant MCP server
@@ -25,7 +25,8 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/b
 # The account everything runs as: not root, but with every capability the
 # container has (see /usr/local/bin/as-ha) and passwordless sudo.
 RUN useradd -u 1000 -U -d /data/home -M -s /bin/bash ha \
- && echo 'ha ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ha && chmod 440 /etc/sudoers.d/ha
+ && echo 'ha ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ha && chmod 440 /etc/sudoers.d/ha \
+ && git config --system safe.directory '*'
 
 ENV LANG=C.UTF-8
 COPY rootfs /
