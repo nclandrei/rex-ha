@@ -1,0 +1,11 @@
+# Rex Agent
+
+- Work on `main` only; no branches or PRs. Ask before push, deploy, VM installation or live access. Production proof is approved redacted read-only logs only. Even GET `/status` can start a paid Claude token test. Don't use a real token, pair devices, sign in, change protection, trigger notifications or expose QR codes and login URLs for verification.
+- Mac work only on runner `personal`; if offline stop, never substitute `bridgit` or `satellite`. The Tart commands in `CLAUDE.md` require a separately approved disposable VM and local helpers, not a production Green.
+- HAOS app for aarch64 (Green) and amd64; Rex clients on iPhone/Mac. Preserve slug `rex` in `rex/config.yaml`. `rex/rootfs/etc/cont-init.d/10-rex-ha.sh` sets up persistent identity and links tsnet state to `/data/rex-ha/tsnet`. Under `etc/services.d`, `rex` runs as `ha` (root breaks resume), `watcher` installs into `/data/home`, and `ui` serves `usr/local/share/rex-ha/{ui.py,setup.html}`. Keep dynamic ingress port, Supervisor-only peer check and token handling separate from status JSON. Don't run privileged init/services on the host.
+
+## Verify offline
+
+- `python3 check-ui.py` runs the shipped handler with synthetic Supervisor/Rex data, no listener or Claude. Expect 403 for a non-Supervisor peer, 400 for a malformed token and 200 for valid status. Syntax-check changed service scripts with `bash -n`.
+- Set `scratch` to an absolute disposable directory. `python3 check-ui.py --preview > "${scratch:?}/rex.html"` produces the actual page with local fetch responses. Open offline, never follow external links. Use `proving-changes`: record the same before/after 15-second cycle, check `#t-login` text/classes against the printed states every three seconds: starting → login → approval → running with pending HTTPS (busy `#t-address`, no QR) → disabled (error) → recovery. Submit junk to confirm rejection. Compare median poll-to-render time across five cycles via browser performance traces. Remove the preview afterward.
+- The preview cannot prove real ingress, downloads or persistence. For an approved isolated HAOS run, compare sanitized app logs, session counts and stable node identity across restart, then discard the VM. Keep credentials and `.vm/` out of captures and git.
